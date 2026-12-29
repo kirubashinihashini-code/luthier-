@@ -50,6 +50,7 @@
   const particles = new window.LuthierParticles();
   const player = new window.LuthierPlayer({ x: window.innerWidth * 0.12, y: window.innerHeight * 0.44 });
   const benches = new window.LuthierWorkshopBenches();
+  const rigs = new window.LuthierChronoRigs();
   const collision = window.LuthierCollision;
   const renderer = new window.LuthierRenderer(config);
 
@@ -312,12 +313,13 @@
       if (collision) {
         collision.resolvePlayerRects(player, getWorkshopObstacles());
       }
+      rigs.update(stepDt, player, viewportW, viewportH);
     }
     input.endFrame();
   }
 
   function render() {
-    renderer.renderFrame(ctx, viewportW, viewportH, game, particles, player, benches);
+    renderer.renderFrame(ctx, viewportW, viewportH, game, particles, player, benches, rigs);
   }
 
   const gameLoop = new window.LuthierGameLoop({

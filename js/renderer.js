@@ -16,7 +16,7 @@
       };
     }
 
-    renderFrame(ctx, width, height, game, particles, player, benches) {
+    renderFrame(ctx, width, height, game, particles, player, benches, rigs) {
       const overdrive = game.state === "playing" && game.overdriveTimer > 0;
       this.computeLayout(width, height, game.state);
       this.drawBackground(ctx, width, height, game.elapsed, overdrive);
@@ -28,6 +28,9 @@
           benches.draw(ctx, width, height);
         } else {
           this.drawWorkshopBenches(ctx, width, height);
+        }
+        if (rigs) {
+          rigs.draw(ctx, width, height);
         }
         this.drawActiveGame(ctx, game, particles);
         if (player) {
