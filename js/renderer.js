@@ -16,7 +16,7 @@
       };
     }
 
-    renderFrame(ctx, width, height, game, particles) {
+    renderFrame(ctx, width, height, game, particles, player) {
       const overdrive = game.state === "playing" && game.overdriveTimer > 0;
       this.computeLayout(width, height, game.state);
       this.drawBackground(ctx, width, height, game.elapsed, overdrive);
@@ -24,8 +24,41 @@
       if (game.state === "title") {
         this.drawTitleScreen(ctx, width, height, game.elapsed, game.currentInstrument, particles);
       } else {
+        this.drawWorkshopBenches(ctx, width, height);
         this.drawActiveGame(ctx, game, particles);
+        if (player) {
+          player.draw(ctx);
+        }
       }
+    }
+
+    drawWorkshopBenches(ctx, width, height) {
+      const benchW = Math.min(180, width * 0.16);
+      const benchH = 54;
+      const benches = [
+        { x: 24, y: height * 0.56 },
+        { x: width - benchW - 24, y: height * 0.56 }
+      ];
+
+      ctx.save();
+      for (let i = 0; i < benches.length; i++) {
+        const b = benches[i];
+        ctx.fillStyle = "rgba(44, 28, 16, 0.72)";
+        ctx.strokeStyle = "rgba(200, 157, 84, 0.3)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(b.x, b.y, benchW, benchH, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Subtle plank line
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.28)";
+        ctx.beginPath();
+        ctx.moveTo(b.x + 8, b.y + benchH * 0.5);
+        ctx.lineTo(b.x + benchW - 8, b.y + benchH * 0.5);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     computeLayout(width, height, state) {

@@ -48,6 +48,7 @@
   const config = window.LuthierConfig;
   const audio = new window.LuthierAudio();
   const particles = new window.LuthierParticles();
+  const player = new window.LuthierPlayer({ x: window.innerWidth * 0.12, y: window.innerHeight * 0.56 });
   const renderer = new window.LuthierRenderer(config);
 
   function dispatchEffect(ev) {
@@ -264,11 +265,17 @@
   function update(dt) {
     const stepDt = game.update(dt);
     particles.update(stepDt);
+    if (game.state === "playing") {
+      player.update(stepDt, input.getMovementVector(), {
+        width: viewportW,
+        height: viewportH
+      });
+    }
     input.endFrame();
   }
 
   function render() {
-    renderer.renderFrame(ctx, viewportW, viewportH, game, particles);
+    renderer.renderFrame(ctx, viewportW, viewportH, game, particles, player);
   }
 
   const gameLoop = new window.LuthierGameLoop({
