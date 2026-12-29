@@ -124,6 +124,14 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
+      // Active rig highlight halo (lightweight, no heavy shadowBlur)
+      if (rig.playerInside) {
+        ctx.fillStyle = `rgba(124, 236, 224, ${0.11 + 0.05 * Math.sin(rig.pulse)})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Soft dial shadow
       ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
       ctx.beginPath();

@@ -82,6 +82,18 @@
 
       ctx.save();
 
+      // Subtle expanding master-beat pulse halo
+      if (this.beatPulse > 0.02) {
+        const pulseColor = this.beatIndex === 0
+          ? `rgba(255, 240, 181, ${this.beatPulse * 0.35})`
+          : `rgba(124, 236, 224, ${this.beatPulse * 0.28})`;
+        ctx.strokeStyle = pulseColor;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(width / 2, y, 16 + (1 - this.beatPulse) * 28, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       // Cycle progress hairline bar beneath beat pips
       const barW = (count - 1) * pipGap + 24;
       const barX = width / 2 - barW / 2;

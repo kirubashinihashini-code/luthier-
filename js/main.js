@@ -60,16 +60,22 @@
   const rigs = new window.LuthierChronoRigs();
   const masterBeat = new window.LuthierMasterBeat({ bpm: config.INSTRUMENTS[0].bpm, beatsPerCycle: 4 });
   const relays = new window.LuthierRelays();
+  const tensionBlocks = new window.LuthierTensionBlocks();
   const collision = window.LuthierCollision;
   const renderer = new window.LuthierRenderer(config);
 
-  // Temporary test obstacles (1 solid crate, 1 non-solid interactive zone)
+  // Temporary test obstacles + locked dissonant string tension blocks
   function getWorkshopObstacles() {
     const rects = benches.getRects(viewportW, viewportH).map((b) => ({
       ...b,
       solid: true,
       interactive: false
     }));
+
+    const blockRects = tensionBlocks.getObstacles(viewportW, viewportH);
+    for (let i = 0; i < blockRects.length; i++) {
+      rects.push(blockRects[i]);
+    }
 
     // Solid obstacle in left lane for collision testing
     rects.push({
@@ -383,6 +389,7 @@
       masterBeat.setBpm(game.currentInstrument.bpm);
       masterBeat.update(stepDt);
       relays.update(masterBeat);
+      tensionBlocks.update(stepDt, relays);
       if (input.isActionPressed("interact")) {
         tryInteractWithNearbyRig(null);
       }
@@ -391,7 +398,7 @@
   }
 
   function render() {
-    renderer.renderFrame(ctx, viewportW, viewportH, game, particles, player, benches, rigs, masterBeat, relays, batteries);
+    renderer.renderFrame(ctx, viewportW, viewportH, game, particles, player, benches, rigs, masterBeat, relays, batteries, tensionBlocks);
   }
 
   const gameLoop = new window.LuthierGameLoop({
