@@ -24,12 +24,32 @@
     perfectSec: 0.088,
     fineSec: 0.175,
     missLateSec: 0.215,
-    sustainGraceSec: 0.2
+    sustainGraceSec: 0.2,
+    doubleTapLockoutSec: 0.22,
+    maxDtSec: 0.05
   };
 
-  const MAX_TENSION = 5;
-  const OVERDRIVE_DURATION = 7.5;
-  const STORAGE_KEY = "luthier_chronograph_best_v1";
+  const SCORING = {
+    perfectBase: 100,
+    fineBase: 60,
+    arcCompleteBase: 140,
+    arcEarlyBase: 55,
+    doubleMultiplier: 2,
+    harmonicMultiplier: 1.25,
+    maxBaseComboMultiplier: 4,
+    comboPerMultiplierTier: 5,
+    resonancePerfectGain: 12,
+    resonanceFineGain: 7,
+    resonanceArcCompleteGain: 15,
+    resonanceArcEarlyGain: 5
+  };
+
+  const RULES = {
+    maxTension: 5,
+    overdriveDurationSec: 7.5,
+    overdriveThreshold: 100,
+    storageKey: "luthier_chronograph_best_v1"
+  };
 
   const INSTRUMENTS = [
     {
@@ -90,13 +110,12 @@
     "VI", "VII", "VIII", "IX", "X", "XI"
   ];
 
-  window.LuthierConstants = {
-    PALETTE,
-    TIMING,
-    MAX_TENSION,
-    OVERDRIVE_DURATION,
-    STORAGE_KEY,
-    INSTRUMENTS,
-    ROMAN_HOURS
-  };
+  window.LuthierConfig = Object.freeze({
+    PALETTE: Object.freeze(PALETTE),
+    TIMING: Object.freeze(TIMING),
+    SCORING: Object.freeze(SCORING),
+    RULES: Object.freeze(RULES),
+    INSTRUMENTS: Object.freeze(INSTRUMENTS),
+    ROMAN_HOURS: Object.freeze(ROMAN_HOURS)
+  });
 })();

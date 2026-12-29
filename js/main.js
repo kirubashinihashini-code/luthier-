@@ -45,10 +45,43 @@
   const retryBtn = document.getElementById("retryBtn");
   const titleOverBtn = document.getElementById("titleOverBtn");
 
+  const config = window.LuthierConfig;
   const audio = new window.LuthierAudio();
   const particles = new window.LuthierParticles();
-  const renderer = new window.LuthierRenderer();
-  const game = new window.LuthierGameEngine(audio, particles, renderer, syncUi);
+  const renderer = new window.LuthierRenderer(config);
+
+  function dispatchEffect(ev) {
+    if (!ev) return;
+    if (ev.type === "clear") {
+      particles.clearDynamic();
+      return;
+    }
+
+    const { cx, cy, radius } = renderer.layout;
+    if (ev.type === "burst") {
+      const pos = renderer.getPinPosition(ev.angle, ev.radiusScale || 0.84);
+      particles.emitBurst(pos.x, pos.y, ev.color, ev.count, ev.speedScale);
+    } else if (ev.type === "ring") {
+      const pos = renderer.getPinPosition(ev.angle, ev.radiusScale || 0.84);
+      particles.emitRing(pos.x, pos.y, ev.startR, ev.endR, ev.color, ev.lineWidth);
+    } else if (ev.type === "text") {
+      const pos = renderer.getPinPosition(ev.angle, ev.radiusScale || 0.84);
+      particles.emitText(pos.x, pos.y + (ev.offsetY || 0), ev.text, ev.color, ev.size);
+    } else if (ev.type === "centerBurst") {
+      particles.emitBurst(cx, cy, ev.color, ev.count, ev.speedScale);
+    } else if (ev.type === "centerRing") {
+      particles.emitRing(cx, cy, radius * ev.startScale, radius * ev.endScale, ev.color, ev.lineWidth);
+    } else if (ev.type === "centerText") {
+      particles.emitText(cx, cy + radius * (ev.offsetYScale || 0), ev.text, ev.color, ev.size);
+    }
+  }
+
+  const game = new window.LuthierGameEngine({
+    config,
+    audio,
+    onEffect: dispatchEffect,
+    onUiEvent: syncUi
+  });
 
   let viewportW = window.innerWidth;
   let viewportH = window.innerHeight;
@@ -246,10 +279,10 @@
 
   let lastFrame = performance.now();
   function frame(now) {
-    const dt = (now - lastFrame) / 1000;
+    const dt = game.update((now - lastFrame) / 1000);
     lastFrame = now;
-    game.update(dt);
-    game.render(ctx, viewportW, viewportH);
+    particles.update(dt);
+    renderer.renderFrame(ctx, viewportW, viewportH, game, particles);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

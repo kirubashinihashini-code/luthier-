@@ -1,10 +1,12 @@
 (function () {
   "use strict";
 
-  const { PALETTE, ROMAN_HOURS, MAX_TENSION } = window.LuthierConstants;
+  const { PALETTE, ROMAN_HOURS, RULES } = window.LuthierConfig;
+  const MAX_TENSION = RULES.maxTension;
 
   class GameRenderer {
-    constructor() {
+    constructor(config) {
+      this.config = config || window.LuthierConfig;
       this.layout = {
         width: 1280,
         height: 720,
@@ -12,6 +14,18 @@
         cy: 340,
         radius: 195
       };
+    }
+
+    renderFrame(ctx, width, height, game, particles) {
+      const overdrive = game.state === "playing" && game.overdriveTimer > 0;
+      this.computeLayout(width, height, game.state);
+      this.drawBackground(ctx, width, height, game.elapsed, overdrive);
+
+      if (game.state === "title") {
+        this.drawTitleScreen(ctx, width, height, game.elapsed, game.currentInstrument, particles);
+      } else {
+        this.drawActiveGame(ctx, game, particles);
+      }
     }
 
     computeLayout(width, height, state) {
