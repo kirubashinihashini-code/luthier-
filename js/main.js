@@ -1,0 +1,256 @@
+(function () {
+  "use strict";
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const titleOverlay = document.getElementById("titleOverlay");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const stageClearOverlay = document.getElementById("stageClearOverlay");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
+  const actionBar = document.getElementById("actionBar");
+
+  const muteBtn = document.getElementById("muteBtn");
+  const muteIcon = document.getElementById("muteIcon");
+  const pauseBtn = document.getElementById("pauseBtn");
+  const playBtn = document.getElementById("playBtn");
+  const titleBestScore = document.getElementById("titleBestScore");
+  const instrumentChips = Array.from(document.querySelectorAll(".instrument-chip"));
+
+  const pluckBtn = document.getElementById("pluckBtn");
+  const harmonicBtn = document.getElementById("harmonicBtn");
+  const overdriveBtn = document.getElementById("overdriveBtn");
+
+  const resumeBtn = document.getElementById("resumeBtn");
+  const restartPauseBtn = document.getElementById("restartPauseBtn");
+  const titlePauseBtn = document.getElementById("titlePauseBtn");
+
+  const clearEyebrow = document.getElementById("clearEyebrow");
+  const clearTitle = document.getElementById("clearTitle");
+  const clearGrade = document.getElementById("clearGrade");
+  const clearScore = document.getElementById("clearScore");
+  const clearAccuracy = document.getElementById("clearAccuracy");
+  const clearCombo = document.getElementById("clearCombo");
+  const clearPerfect = document.getElementById("clearPerfect");
+  const nextStageBtn = document.getElementById("nextStageBtn");
+  const replayStageBtn = document.getElementById("replayStageBtn");
+  const titleClearBtn = document.getElementById("titleClearBtn");
+
+  const overInstrument = document.getElementById("overInstrument");
+  const newBestBanner = document.getElementById("newBestBanner");
+  const overScore = document.getElementById("overScore");
+  const overProgress = document.getElementById("overProgress");
+  const overAccuracy = document.getElementById("overAccuracy");
+  const overCombo = document.getElementById("overCombo");
+  const retryBtn = document.getElementById("retryBtn");
+  const titleOverBtn = document.getElementById("titleOverBtn");
+
+  const audio = new window.LuthierAudio();
+  const particles = new window.LuthierParticles();
+  const renderer = new window.LuthierRenderer();
+  const game = new window.LuthierGameEngine(audio, particles, renderer, syncUi);
+
+  let viewportW = window.innerWidth;
+  let viewportH = window.innerHeight;
+
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewportW = window.innerWidth;
+    viewportH = window.innerHeight;
+    canvas.width = Math.max(1, Math.floor(viewportW * dpr));
+    canvas.height = Math.max(1, Math.floor(viewportH * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function syncUi(snapshot) {
+    titleOverlay.classList.toggle("hidden", snapshot.state !== "title");
+    pauseOverlay.classList.toggle("hidden", snapshot.state !== "paused");
+    stageClearOverlay.classList.toggle("hidden", snapshot.state !== "stageClear");
+    gameOverOverlay.classList.toggle("hidden", snapshot.state !== "gameOver");
+    actionBar.classList.toggle("hidden", snapshot.state !== "playing");
+    pauseBtn.classList.toggle("hidden", snapshot.state !== "playing" && snapshot.state !== "paused");
+
+    titleBestScore.textContent = `Best Score: ${snapshot.bestScore.toLocaleString()}`;
+
+    instrumentChips.forEach((chip, idx) => {
+      const active = idx === snapshot.instrumentIndex;
+      chip.classList.toggle("active", active);
+      chip.setAttribute("aria-checked", String(active));
+    });
+
+    overdriveBtn.disabled = !snapshot.overdriveReady;
+
+    if (snapshot.state === "stageClear") {
+      clearEyebrow.textContent = snapshot.hasNextStage ? "INSTRUMENT COMPLETE" : "MASTERWORK COMPLETE";
+      clearTitle.textContent = snapshot.instrumentName;
+      clearGrade.textContent = snapshot.grade;
+      clearScore.textContent = snapshot.score.toLocaleString();
+      clearAccuracy.textContent = `${snapshot.accuracy}%`;
+      clearCombo.textContent = String(snapshot.maxCombo);
+      clearPerfect.textContent = String(snapshot.perfectCount);
+      nextStageBtn.textContent = snapshot.hasNextStage ? "NEXT INSTRUMENT" : "PLAY AGAIN";
+    }
+
+    if (snapshot.state === "gameOver") {
+      overInstrument.textContent = snapshot.instrumentName;
+      newBestBanner.classList.toggle("hidden", !snapshot.wasNewBest);
+      overScore.textContent = snapshot.score.toLocaleString();
+      const pct = Math.min(100, Math.round((snapshot.tunedPins / snapshot.targetPins) * 100));
+      overProgress.textContent = `${pct}%`;
+      overAccuracy.textContent = `${snapshot.accuracy}%`;
+      overCombo.textContent = String(snapshot.maxCombo);
+    }
+  }
+
+  // UI Button events
+  instrumentChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const idx = parseInt(chip.dataset.instrument || "0", 10);
+      game.selectInstrument(idx);
+    });
+  });
+
+  playBtn.addEventListener("click", () => game.startStage());
+  pauseBtn.addEventListener("click", () => game.togglePause());
+  resumeBtn.addEventListener("click", () => game.togglePause());
+  restartPauseBtn.addEventListener("click", () => game.startStage());
+  titlePauseBtn.addEventListener("click", () => game.returnToTitle());
+
+  nextStageBtn.addEventListener("click", () => game.startNextInstrument());
+  replayStageBtn.addEventListener("click", () => game.startStage());
+  titleClearBtn.addEventListener("click", () => game.returnToTitle());
+
+  retryBtn.addEventListener("click", () => game.startStage());
+  titleOverBtn.addEventListener("click", () => game.returnToTitle());
+
+  muteBtn.addEventListener("click", () => {
+    audio.unlock();
+    const muted = audio.toggleMute();
+    muteBtn.classList.toggle("muted", muted);
+    muteIcon.textContent = muted ? "✕" : "♪";
+  });
+
+  // Action bar buttons (pointer events for snappy touch/mouse feedback)
+  function bindHoldButton(btn, actionType) {
+    btn.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault();
+      btn.classList.add("pressed");
+      game.handleActionDown(actionType);
+    });
+    const release = () => {
+      btn.classList.remove("pressed");
+      game.handleActionUp(actionType);
+    };
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointercancel", release);
+    btn.addEventListener("pointerleave", release);
+  }
+
+  bindHoldButton(pluckBtn, "pluck");
+  bindHoldButton(harmonicBtn, "harmonic");
+  overdriveBtn.addEventListener("pointerdown", (ev) => {
+    ev.preventDefault();
+    game.handleActionDown("overdrive");
+  });
+
+  // Canvas pointer controls (Left = Pluck, Right = Harmonic, Center click when ready = Resonance!)
+  let activeCanvasAction = null;
+  canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
+  canvas.addEventListener("pointerdown", (ev) => {
+    if (game.state !== "playing") return;
+    ev.preventDefault();
+
+    const rect = canvas.getBoundingClientRect();
+    const px = ev.clientX - rect.left;
+    const py = ev.clientY - rect.top;
+    const { cx, cy, radius } = renderer.layout;
+    const dist = Math.hypot(px - cx, py - cy);
+
+    if (dist <= radius * 0.38 && game.resonance >= 100 && game.overdriveTimer <= 0) {
+      game.handleActionDown("overdrive");
+      return;
+    }
+
+    activeCanvasAction = ev.button === 2 ? "harmonic" : "pluck";
+    game.handleActionDown(activeCanvasAction);
+  });
+
+  window.addEventListener("pointerup", () => {
+    if (activeCanvasAction) {
+      game.handleActionUp(activeCanvasAction);
+      activeCanvasAction = null;
+    }
+  });
+
+  // Keyboard bindings
+  window.addEventListener("keydown", (ev) => {
+    if (ev.repeat) return;
+    const code = ev.code;
+
+    if (code === "KeyM") {
+      muteBtn.click();
+      return;
+    }
+    if (code === "KeyP" || code === "Escape") {
+      if (game.state === "playing" || game.state === "paused") {
+        ev.preventDefault();
+        game.togglePause();
+      }
+      return;
+    }
+
+    if (game.state === "title") {
+      if (code === "Enter" || code === "Space") {
+        ev.preventDefault();
+        game.startStage();
+      } else if (code === "ArrowLeft") {
+        game.selectInstrument(game.selectedInstrumentIndex - 1);
+      } else if (code === "ArrowRight") {
+        game.selectInstrument(game.selectedInstrumentIndex + 1);
+      }
+      return;
+    }
+
+    if (game.state === "playing") {
+      if (code === "Space" || code === "KeyZ" || code === "KeyJ") {
+        ev.preventDefault();
+        pluckBtn.classList.add("pressed");
+        game.handleActionDown("pluck");
+      } else if (code === "KeyF" || code === "KeyK" || code === "KeyX") {
+        ev.preventDefault();
+        harmonicBtn.classList.add("pressed");
+        game.handleActionDown("harmonic");
+      } else if (code === "KeyE" || code === "ShiftLeft" || code === "ShiftRight") {
+        ev.preventDefault();
+        game.handleActionDown("overdrive");
+      }
+    }
+  });
+
+  window.addEventListener("keyup", (ev) => {
+    const code = ev.code;
+    if (code === "Space" || code === "KeyZ" || code === "KeyJ") {
+      pluckBtn.classList.remove("pressed");
+      game.handleActionUp("pluck");
+    } else if (code === "KeyF" || code === "KeyK" || code === "KeyX") {
+      harmonicBtn.classList.remove("pressed");
+      game.handleActionUp("harmonic");
+    }
+  });
+
+  window.addEventListener("resize", resizeCanvas);
+
+  // Boot
+  resizeCanvas();
+  game.notifyUi();
+
+  let lastFrame = performance.now();
+  function frame(now) {
+    const dt = (now - lastFrame) / 1000;
+    lastFrame = now;
+    game.update(dt);
+    game.render(ctx, viewportW, viewportH);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();

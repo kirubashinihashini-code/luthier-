@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Luthier Chronograph</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <main class="game-shell" aria-label="Luthier Chronograph Game">
+    <canvas id="gameCanvas" aria-label="Luthier Chronograph interactive canvas"></canvas>
+
+    <!-- Top utility bar -->
+    <div class="hud-utility" aria-label="Game controls">
+      <button id="muteBtn" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle sound">
+        <span class="btn-icon" id="muteIcon">♪</span>
+      </button>
+      <button id="pauseBtn" class="icon-btn hidden" type="button" title="Pause (P / Esc)" aria-label="Pause game">
+        <span class="btn-icon">❚❚</span>
+      </button>
+    </div>
+
+    <!-- Title screen interactive controls (title itself renders on the dark canvas) -->
+    <section id="titleOverlay" class="overlay overlay-title" aria-label="Start menu">
+      <div class="title-spacer" aria-hidden="true"></div>
+
+      <div class="title-panel">
+        <div class="instrument-selector" role="radiogroup" aria-label="Select instrument">
+          <button class="instrument-chip active" data-instrument="0" type="button" role="radio" aria-checked="true">
+            <span class="chip-name">Spruce Violin</span>
+            <span class="chip-meta">I · 72 BPM</span>
+          </button>
+          <button class="instrument-chip" data-instrument="1" type="button" role="radio" aria-checked="false">
+            <span class="chip-name">Aged Lute</span>
+            <span class="chip-meta">II · 92 BPM</span>
+          </button>
+          <button class="instrument-chip" data-instrument="2" type="button" role="radio" aria-checked="false">
+            <span class="chip-name">Gilded Harp</span>
+            <span class="chip-meta">III · 110 BPM</span>
+          </button>
+        </div>
+
+        <button id="playBtn" class="primary-btn" type="button">PLAY</button>
+
+        <div class="controls-legend" aria-label="Controls guide">
+          <span><kbd>Space</kbd> / Click — Pluck Gold Pin</span>
+          <span class="sep">·</span>
+          <span><kbd>F</kbd> / Right-Click — Harmonic Teal Pin</span>
+          <span class="sep">·</span>
+          <span>Hold — Resonance Arc</span>
+        </div>
+
+        <p id="titleBestScore" class="best-score">Best Score: 0</p>
+      </div>
+    </section>
+
+    <!-- Touch / quick action bar visible during active play -->
+    <div id="actionBar" class="action-bar hidden" aria-label="Performance actions">
+      <button id="pluckBtn" class="action-btn action-gold" type="button">
+        <span class="action-label">PLUCK</span>
+        <kbd>Space</kbd>
+      </button>
+      <button id="overdriveBtn" class="action-btn action-overdrive" type="button" disabled>
+        <span class="action-label">RESONANCE</span>
+        <kbd>E</kbd>
+      </button>
+      <button id="harmonicBtn" class="action-btn action-teal" type="button">
+        <span class="action-label">HARMONIC</span>
+        <kbd>F</kbd>
+      </button>
+    </div>
+
+    <!-- Pause Overlay -->
+    <section id="pauseOverlay" class="overlay overlay-modal hidden" aria-label="Paused menu">
+      <div class="modal-card">
+        <p class="modal-eyebrow">WORKSHOP PAUSED</p>
+        <h2 class="modal-title">Luthier Chronograph</h2>
+        <div class="modal-actions">
+          <button id="resumeBtn" class="primary-btn" type="button">RESUME</button>
+          <button id="restartPauseBtn" class="secondary-btn" type="button">RESTART</button>
+          <button id="titlePauseBtn" class="secondary-btn" type="button">TITLE SCREEN</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stage Complete Overlay -->
+    <section id="stageClearOverlay" class="overlay overlay-modal hidden" aria-label="Instrument crafted">
+      <div class="modal-card">
+        <p class="modal-eyebrow" id="clearEyebrow">INSTRUMENT COMPLETE</p>
+        <h2 class="modal-title" id="clearTitle">Spruce Violin</h2>
+        <div class="grade-badge" id="clearGrade">A</div>
+        <dl class="stats-grid">
+          <div><dt>Score</dt><dd id="clearScore">0</dd></div>
+          <div><dt>Accuracy</dt><dd id="clearAccuracy">0%</dd></div>
+          <div><dt>Max Combo</dt><dd id="clearCombo">0</dd></div>
+          <div><dt>Perfect</dt><dd id="clearPerfect">0</dd></div>
+        </dl>
+        <div class="modal-actions">
+          <button id="nextStageBtn" class="primary-btn" type="button">NEXT INSTRUMENT</button>
+          <button id="replayStageBtn" class="secondary-btn" type="button">REPLAY</button>
+          <button id="titleClearBtn" class="secondary-btn" type="button">TITLE SCREEN</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="gameOverOverlay" class="overlay overlay-modal hidden" aria-label="Calibration failed">
+      <div class="modal-card">
+        <p class="modal-eyebrow">TENSION LOST</p>
+        <h2 class="modal-title" id="overInstrument">Spruce Violin</h2>
+        <p id="newBestBanner" class="new-best hidden">★ NEW BEST SCORE ★</p>
+        <dl class="stats-grid">
+          <div><dt>Score</dt><dd id="overScore">0</dd></div>
+          <div><dt>Progress</dt><dd id="overProgress">0%</dd></div>
+          <div><dt>Accuracy</dt><dd id="overAccuracy">0%</dd></div>
+          <div><dt>Max Combo</dt><dd id="overCombo">0</dd></div>
+        </dl>
+        <div class="modal-actions">
+          <button id="retryBtn" class="primary-btn" type="button">TRY AGAIN</button>
+          <button id="titleOverBtn" class="secondary-btn" type="button">TITLE SCREEN</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/constants.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
