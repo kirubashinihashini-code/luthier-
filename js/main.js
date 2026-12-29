@@ -48,7 +48,14 @@
   const config = window.LuthierConfig;
   const audio = new window.LuthierAudio();
   const particles = new window.LuthierParticles();
-  const player = new window.LuthierPlayer({ x: window.innerWidth * 0.12, y: window.innerHeight * 0.44 });
+  const batteries = new window.LuthierDualBatteries({ dashCost: 100, rechargeRate: 34 });
+  const player = new window.LuthierPlayer({
+    x: window.innerWidth * 0.12,
+    y: window.innerHeight * 0.44,
+    dashBatteryCost: 100,
+    canConsumeBattery: (cost) => batteries.canConsume(cost),
+    onConsumeBattery: (cost) => batteries.consume(cost)
+  });
   const benches = new window.LuthierWorkshopBenches();
   const rigs = new window.LuthierChronoRigs();
   const masterBeat = new window.LuthierMasterBeat({ bpm: config.INSTRUMENTS[0].bpm, beatsPerCycle: 4 });
@@ -327,7 +334,10 @@
       }
 
       if (game.state === "playing") {
-        if (code === "Space" || code === "KeyZ" || code === "KeyJ") {
+        if (code === "KeyQ") {
+          batteries.switchActive();
+          audio.playUiSelect();
+        } else if (code === "Space" || code === "KeyZ" || code === "KeyJ") {
           pluckBtn.classList.add("pressed");
           game.handleActionDown("pluck");
         } else if (code === "KeyF" || code === "KeyK" || code === "KeyX") {
@@ -365,6 +375,7 @@
         width: viewportW,
         height: viewportH
       });
+      batteries.update(stepDt, player.state === "dashing");
       if (collision) {
         collision.resolvePlayerRects(player, getWorkshopObstacles());
       }
@@ -380,7 +391,7 @@
   }
 
   function render() {
-    renderer.renderFrame(ctx, viewportW, viewportH, game, particles, player, benches, rigs, masterBeat, relays);
+    renderer.renderFrame(ctx, viewportW, viewportH, game, particles, player, benches, rigs, masterBeat, relays, batteries);
   }
 
   const gameLoop = new window.LuthierGameLoop({
