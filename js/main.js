@@ -61,7 +61,17 @@
   const masterBeat = new window.LuthierMasterBeat({ bpm: config.INSTRUMENTS[0].bpm, beatsPerCycle: 4 });
   const relays = new window.LuthierRelays();
   const tensionBlocks = new window.LuthierTensionBlocks();
+  const levelManager = new window.LuthierLevelManager();
   const collision = window.LuthierCollision;
+
+  function resetLevelSystems(levelIdx) {
+    const idx = typeof levelIdx === "number" ? Math.min(1, Math.max(0, levelIdx)) : levelManager.currentIndex;
+    levelManager.loadLevel(
+      idx,
+      { benches, rigs, relays, tensionBlocks, masterBeat, batteries, player, particles },
+      { width: viewportW, height: viewportH }
+    );
+  }
   const renderer = new window.LuthierRenderer(config);
 
   // Temporary test obstacles + locked dissonant string tension blocks
@@ -195,17 +205,32 @@
     });
   });
 
-  playBtn.addEventListener("click", () => game.startStage());
+  playBtn.addEventListener("click", () => {
+    resetLevelSystems(0);
+    game.startStage();
+  });
   pauseBtn.addEventListener("click", () => game.togglePause());
   resumeBtn.addEventListener("click", () => game.togglePause());
-  restartPauseBtn.addEventListener("click", () => game.startStage());
+  restartPauseBtn.addEventListener("click", () => {
+    resetLevelSystems();
+    game.startStage();
+  });
   titlePauseBtn.addEventListener("click", () => game.returnToTitle());
 
-  nextStageBtn.addEventListener("click", () => game.startNextInstrument());
-  replayStageBtn.addEventListener("click", () => game.startStage());
+  nextStageBtn.addEventListener("click", () => {
+    resetLevelSystems(levelManager.hasNextLevel() ? 1 : 0);
+    game.startNextInstrument();
+  });
+  replayStageBtn.addEventListener("click", () => {
+    resetLevelSystems();
+    game.startStage();
+  });
   titleClearBtn.addEventListener("click", () => game.returnToTitle());
 
-  retryBtn.addEventListener("click", () => game.startStage());
+  retryBtn.addEventListener("click", () => {
+    resetLevelSystems();
+    game.startStage();
+  });
   titleOverBtn.addEventListener("click", () => game.returnToTitle());
 
   muteBtn.addEventListener("click", () => {
