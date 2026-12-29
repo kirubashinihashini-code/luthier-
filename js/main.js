@@ -50,7 +50,41 @@
   const particles = new window.LuthierParticles();
   const player = new window.LuthierPlayer({ x: window.innerWidth * 0.12, y: window.innerHeight * 0.44 });
   const benches = new window.LuthierWorkshopBenches();
+  const collision = window.LuthierCollision;
   const renderer = new window.LuthierRenderer(config);
+
+  // Temporary test obstacles (1 solid crate, 1 non-solid interactive zone)
+  function getWorkshopObstacles() {
+    const rects = benches.getRects(viewportW, viewportH).map((b) => ({
+      ...b,
+      solid: true,
+      interactive: false
+    }));
+
+    // Solid obstacle in left lane for collision testing
+    rects.push({
+      id: "test_solid_crate",
+      x: Math.max(40, viewportW * 0.11),
+      y: viewportH * 0.78,
+      w: 52,
+      h: 44,
+      solid: true,
+      interactive: false
+    });
+
+    // Non-solid interactive zone in right lane
+    rects.push({
+      id: "test_interactive_pad",
+      x: Math.min(viewportW - 110, viewportW * 0.85),
+      y: viewportH * 0.44 - 24,
+      w: 56,
+      h: 48,
+      solid: false,
+      interactive: true
+    });
+
+    return rects;
+  }
 
   function dispatchEffect(ev) {
     if (!ev) return;
@@ -275,6 +309,9 @@
         width: viewportW,
         height: viewportH
       });
+      if (collision) {
+        collision.resolvePlayerRects(player, getWorkshopObstacles());
+      }
     }
     input.endFrame();
   }
