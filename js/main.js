@@ -317,6 +317,9 @@
       rigs.update(stepDt, player, viewportW, viewportH);
       masterBeat.setBpm(game.currentInstrument.bpm);
       masterBeat.update(stepDt);
+      if (input.isActionPressed("interact")) {
+        rigs.captureSplit(masterBeat);
+      }
     }
     input.endFrame();
   }

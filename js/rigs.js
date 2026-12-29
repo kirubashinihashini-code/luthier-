@@ -27,8 +27,48 @@
         angle: typeof d.phase === "number" ? d.phase : 0,
         accent: d.accent || "#7cece0",
         playerInside: false,
-        pulse: 0
+        pulse: 0,
+        // Split lap-hand capture state
+        hasSplit: false,
+        splitAngle: 0,
+        splitResult: "",
+        splitDelta: 0
       }));
+    }
+
+    /**
+     * Captures a timing split on every rig the player is currently near,
+     * comparing the capture against the continuous master beat phase.
+     */
+    captureSplit(masterBeat) {
+      const captured = [];
+      for (let i = 0; i < this.rigs.length; i++) {
+        const rig = this.rigs[i];
+        if (!rig.playerInside) continue;
+
+        rig.hasSplit = true;
+        rig.splitAngle = rig.angle;
+
+        if (masterBeat) {
+          // Signed beat error in [-0.5, 0.5] beats
+          let delta = masterBeat.beatPhase;
+          if (delta > 0.5) delta -= 1;
+          rig.splitDelta = delta;
+
+          if (Math.abs(delta) <= 0.14) {
+            rig.splitResult = "ACCURATE";
+          } else if (delta < 0) {
+            rig.splitResult = "EARLY";
+          } else {
+            rig.splitResult = "LATE";
+          }
+        } else {
+          rig.splitDelta = 0;
+          rig.splitResult = "ACCURATE";
+        }
+        captured.push(rig);
+      }
+      return captured;
     }
 
     getWorldPos(rig, width, height) {
@@ -115,6 +155,42 @@
         ctx.moveTo(Math.cos(a) * (r * 0.68), Math.sin(a) * (r * 0.68));
         ctx.lineTo(Math.cos(a) * (r * 0.9), Math.sin(a) * (r * 0.9));
         ctx.stroke();
+      }
+
+      // Captured split lap-hand & rim marker
+      if (rig.hasSplit) {
+        const splitColor = rig.splitResult === "ACCURATE"
+          ? "#79cf91"
+          : rig.splitResult === "EARLY"
+          ? "#7cece0"
+          : "#e06055";
+
+        ctx.strokeStyle = splitColor;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(rig.splitAngle) * r * 0.86, Math.sin(rig.splitAngle) * r * 0.86);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = splitColor;
+        ctx.beginPath();
+        ctx.arc(
+          Math.cos(rig.splitAngle) * r,
+          Math.sin(rig.splitAngle) * r,
+          3.4,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+
+        // Compact timing judgment badge under the rig
+        ctx.font = '700 9px "Segoe UI", sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillStyle = splitColor;
+        ctx.fillText(rig.splitResult, 0, r + 6);
       }
 
       // Rotating chronograph hand
