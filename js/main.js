@@ -266,7 +266,11 @@
     const stepDt = game.update(dt);
     particles.update(stepDt);
     if (game.state === "playing") {
-      player.update(stepDt, input.getMovementVector(), {
+      const moveVec = input.getMovementVector();
+      if (input.isActionPressed("dash")) {
+        player.tryDash(moveVec);
+      }
+      player.update(stepDt, moveVec, {
         width: viewportW,
         height: viewportH
       });

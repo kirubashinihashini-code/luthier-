@@ -23,8 +23,22 @@
       this.friction = typeof opts.friction === "number" ? opts.friction : 9.5;
       this.boundaryPad = typeof opts.boundaryPad === "number" ? opts.boundaryPad : 12;
 
+      // Dash tuning (prepared for dual-battery consumption)
+      this.dashSpeed = typeof opts.dashSpeed === "number" ? opts.dashSpeed : 760;
+      this.dashDuration = typeof opts.dashDuration === "number" ? opts.dashDuration : 0.18;
+      this.dashCooldown = typeof opts.dashCooldown === "number" ? opts.dashCooldown : 0.65;
+      this.dashBatteryCost = typeof opts.dashBatteryCost === "number" ? opts.dashBatteryCost : 1;
+      this.canConsumeBattery = typeof opts.canConsumeBattery === "function" ? opts.canConsumeBattery : null;
+      this.onConsumeBattery = typeof opts.onConsumeBattery === "function" ? opts.onConsumeBattery : null;
+
+      this.dashTimer = 0;
+      this.dashCooldownTimer = 0;
+      this.dashDirX = 0;
+      this.dashDirY = -1;
+      this.dashTrail = [];
+
       // Visual & state properties
-      this.state = "idle"; // "idle" | "moving"
+      this.state = "idle"; // "idle" | "moving" | "dashing"
       this.facingAngle = -Math.PI / 2;
       this.walkPhase = 0;
       this.speed = 0;
@@ -39,36 +53,103 @@
       this.state = "idle";
       this.facingAngle = -Math.PI / 2;
       this.walkPhase = 0;
+      this.dashTimer = 0;
+      this.dashCooldownTimer = 0;
+      this.dashTrail.length = 0;
+    }
+
+    canDash() {
+      if (this.dashTimer > 0 || this.dashCooldownTimer > 0) return false;
+      if (this.canConsumeBattery && !this.canConsumeBattery(this.dashBatteryCost)) {
+        return false;
+      }
+      return true;
+    }
+
+    tryDash(inputVec) {
+      if (!this.canDash()) return false;
+
+      if (this.onConsumeBattery) {
+        this.onConsumeBattery(this.dashBatteryCost);
+      }
+
+      const ix = inputVec ? inputVec.x : 0;
+      const iy = inputVec ? inputVec.y : 0;
+      const len = Math.hypot(ix, iy);
+
+      if (len > 0.001) {
+        this.dashDirX = ix / len;
+        this.dashDirY = iy / len;
+      } else {
+        this.dashDirX = Math.cos(this.facingAngle);
+        this.dashDirY = Math.sin(this.facingAngle);
+      }
+
+      this.facingAngle = Math.atan2(this.dashDirY, this.dashDirX);
+      this.vx = this.dashDirX * this.dashSpeed;
+      this.vy = this.dashDirY * this.dashSpeed;
+      this.dashTimer = this.dashDuration;
+      this.dashCooldownTimer = this.dashCooldown;
+      this.state = "dashing";
+      return true;
     }
 
     update(dt, inputVec, bounds) {
-      const ix = inputVec ? inputVec.x : 0;
-      const iy = inputVec ? inputVec.y : 0;
-      const hasInput = Math.abs(ix) > 0.001 || Math.abs(iy) > 0.001;
+      if (this.dashCooldownTimer > 0) {
+        this.dashCooldownTimer = Math.max(0, this.dashCooldownTimer - dt);
+      }
 
-      if (hasInput) {
-        this.vx += ix * this.acceleration * dt;
-        this.vy += iy * this.acceleration * dt;
-      } else {
-        // Frame-rate independent exponential friction
-        const damp = Math.exp(-this.friction * dt);
-        this.vx *= damp;
-        this.vy *= damp;
-        if (Math.hypot(this.vx, this.vy) < 4) {
-          this.vx = 0;
-          this.vy = 0;
+      // Decay dash afterimages
+      for (let i = this.dashTrail.length - 1; i >= 0; i--) {
+        this.dashTrail[i].life -= dt;
+        if (this.dashTrail[i].life <= 0) {
+          this.dashTrail.splice(i, 1);
         }
       }
 
-      // Clamp to maximum speed
-      const curSpeed = Math.hypot(this.vx, this.vy);
-      if (curSpeed > this.maxSpeed) {
-        const scale = this.maxSpeed / curSpeed;
-        this.vx *= scale;
-        this.vy *= scale;
-        this.speed = this.maxSpeed;
+      if (this.dashTimer > 0) {
+        this.dashTimer = Math.max(0, this.dashTimer - dt);
+        this.vx = this.dashDirX * this.dashSpeed;
+        this.vy = this.dashDirY * this.dashSpeed;
+        this.speed = this.dashSpeed;
+        this.state = "dashing";
+
+        this.dashTrail.push({
+          x: this.x,
+          y: this.y,
+          angle: this.facingAngle,
+          life: 0.16,
+          maxLife: 0.16
+        });
       } else {
-        this.speed = curSpeed;
+        const ix = inputVec ? inputVec.x : 0;
+        const iy = inputVec ? inputVec.y : 0;
+        const hasInput = Math.abs(ix) > 0.001 || Math.abs(iy) > 0.001;
+
+        if (hasInput) {
+          this.vx += ix * this.acceleration * dt;
+          this.vy += iy * this.acceleration * dt;
+        } else {
+          // Frame-rate independent exponential friction
+          const damp = Math.exp(-this.friction * dt);
+          this.vx *= damp;
+          this.vy *= damp;
+          if (Math.hypot(this.vx, this.vy) < 4) {
+            this.vx = 0;
+            this.vy = 0;
+          }
+        }
+
+        // Clamp to maximum speed
+        const curSpeed = Math.hypot(this.vx, this.vy);
+        if (curSpeed > this.maxSpeed) {
+          const scale = this.maxSpeed / curSpeed;
+          this.vx *= scale;
+          this.vy *= scale;
+          this.speed = this.maxSpeed;
+        } else {
+          this.speed = curSpeed;
+        }
       }
 
       // Integrate position
@@ -100,7 +181,9 @@
       }
 
       // Update movement state & walk animation
-      if (this.speed > 10) {
+      if (this.dashTimer > 0) {
+        this.state = "dashing";
+      } else if (this.speed > 10) {
         this.state = "moving";
         this.facingAngle = Math.atan2(this.vy, this.vx);
         this.walkPhase += dt * (4 + (this.speed / this.maxSpeed) * 9);
@@ -111,10 +194,34 @@
 
     draw(ctx) {
       const r = this.radius;
+
+      // Dash afterimage trail
+      if (this.dashTrail.length > 0) {
+        ctx.save();
+        for (let i = 0; i < this.dashTrail.length; i++) {
+          const t = this.dashTrail[i];
+          const alpha = (t.life / t.maxLife) * 0.42;
+          ctx.fillStyle = `rgba(124, 236, 224, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, r * 0.78, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       const bob = this.state === "moving" ? Math.sin(this.walkPhase) * 2.2 : 0;
 
       ctx.save();
       ctx.translate(this.x, this.y + bob);
+
+      // Dash speed aura ring
+      if (this.state === "dashing") {
+        ctx.strokeStyle = "rgba(124, 236, 224, 0.85)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.28, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Soft ground shadow
       ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
