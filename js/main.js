@@ -52,6 +52,7 @@
   const benches = new window.LuthierWorkshopBenches();
   const rigs = new window.LuthierChronoRigs();
   const masterBeat = new window.LuthierMasterBeat({ bpm: config.INSTRUMENTS[0].bpm, beatsPerCycle: 4 });
+  const relays = new window.LuthierRelays();
   const collision = window.LuthierCollision;
   const renderer = new window.LuthierRenderer(config);
 
@@ -317,15 +318,17 @@
       rigs.update(stepDt, player, viewportW, viewportH);
       masterBeat.setBpm(game.currentInstrument.bpm);
       masterBeat.update(stepDt);
+      relays.update(masterBeat);
       if (input.isActionPressed("interact")) {
-        rigs.captureSplit(masterBeat);
+        const captured = rigs.captureSplit(masterBeat);
+        relays.onSplitCaptured(captured);
       }
     }
     input.endFrame();
   }
 
   function render() {
-    renderer.renderFrame(ctx, viewportW, viewportH, game, particles, player, benches, rigs, masterBeat);
+    renderer.renderFrame(ctx, viewportW, viewportH, game, particles, player, benches, rigs, masterBeat, relays);
   }
 
   const gameLoop = new window.LuthierGameLoop({
