@@ -16,7 +16,7 @@
       };
     }
 
-    renderFrame(ctx, width, height, game, particles, player) {
+    renderFrame(ctx, width, height, game, particles, player, benches) {
       const overdrive = game.state === "playing" && game.overdriveTimer > 0;
       this.computeLayout(width, height, game.state);
       this.drawBackground(ctx, width, height, game.elapsed, overdrive);
@@ -24,7 +24,11 @@
       if (game.state === "title") {
         this.drawTitleScreen(ctx, width, height, game.elapsed, game.currentInstrument, particles);
       } else {
-        this.drawWorkshopBenches(ctx, width, height);
+        if (benches) {
+          benches.draw(ctx, width, height);
+        } else {
+          this.drawWorkshopBenches(ctx, width, height);
+        }
         this.drawActiveGame(ctx, game, particles);
         if (player) {
           player.draw(ctx);
