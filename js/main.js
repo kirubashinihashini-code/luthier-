@@ -186,104 +186,100 @@
     game.handleActionDown("overdrive");
   });
 
-  // Canvas pointer controls (Left = Pluck, Right = Harmonic, Center click when ready = Resonance!)
+  // Centralized keyboard & pointer input manager
   let activeCanvasAction = null;
-  canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
-  canvas.addEventListener("pointerdown", (ev) => {
-    if (game.state !== "playing") return;
-    ev.preventDefault();
+  const input = new window.LuthierInputManager(canvas, {
+    onPointerDown(info, ev) {
+      if (game.state !== "playing") return;
+      ev.preventDefault();
 
-    const rect = canvas.getBoundingClientRect();
-    const px = ev.clientX - rect.left;
-    const py = ev.clientY - rect.top;
-    const { cx, cy, radius } = renderer.layout;
-    const dist = Math.hypot(px - cx, py - cy);
-
-    if (dist <= radius * 0.38 && game.resonance >= 100 && game.overdriveTimer <= 0) {
-      game.handleActionDown("overdrive");
-      return;
-    }
-
-    activeCanvasAction = ev.button === 2 ? "harmonic" : "pluck";
-    game.handleActionDown(activeCanvasAction);
-  });
-
-  window.addEventListener("pointerup", () => {
-    if (activeCanvasAction) {
-      game.handleActionUp(activeCanvasAction);
-      activeCanvasAction = null;
-    }
-  });
-
-  // Keyboard bindings
-  window.addEventListener("keydown", (ev) => {
-    if (ev.repeat) return;
-    const code = ev.code;
-
-    if (code === "KeyM") {
-      muteBtn.click();
-      return;
-    }
-    if (code === "KeyP" || code === "Escape") {
-      if (game.state === "playing" || game.state === "paused") {
-        ev.preventDefault();
-        game.togglePause();
-      }
-      return;
-    }
-
-    if (game.state === "title") {
-      if (code === "Enter" || code === "Space") {
-        ev.preventDefault();
-        game.startStage();
-      } else if (code === "ArrowLeft") {
-        game.selectInstrument(game.selectedInstrumentIndex - 1);
-      } else if (code === "ArrowRight") {
-        game.selectInstrument(game.selectedInstrumentIndex + 1);
-      }
-      return;
-    }
-
-    if (game.state === "playing") {
-      if (code === "Space" || code === "KeyZ" || code === "KeyJ") {
-        ev.preventDefault();
-        pluckBtn.classList.add("pressed");
-        game.handleActionDown("pluck");
-      } else if (code === "KeyF" || code === "KeyK" || code === "KeyX") {
-        ev.preventDefault();
-        harmonicBtn.classList.add("pressed");
-        game.handleActionDown("harmonic");
-      } else if (code === "KeyE" || code === "ShiftLeft" || code === "ShiftRight") {
-        ev.preventDefault();
+      const { cx, cy, radius } = renderer.layout;
+      const dist = Math.hypot(info.x - cx, info.y - cy);
+      if (dist <= radius * 0.38 && game.resonance >= 100 && game.overdriveTimer <= 0) {
         game.handleActionDown("overdrive");
+        return;
+      }
+
+      activeCanvasAction = info.button === 2 ? "harmonic" : "pluck";
+      game.handleActionDown(activeCanvasAction);
+    },
+    onPointerUp() {
+      if (activeCanvasAction) {
+        game.handleActionUp(activeCanvasAction);
+        activeCanvasAction = null;
+      }
+    },
+    onKeyDown(code, ev) {
+      if (code === "KeyM") {
+        muteBtn.click();
+        return;
+      }
+      if (code === "KeyP" || code === "Escape") {
+        if (game.state === "playing" || game.state === "paused") {
+          ev.preventDefault();
+          game.togglePause();
+        }
+        return;
+      }
+
+      if (game.state === "title") {
+        if (code === "Enter" || code === "Space") {
+          ev.preventDefault();
+          game.startStage();
+        } else if (code === "ArrowLeft") {
+          game.selectInstrument(game.selectedInstrumentIndex - 1);
+        } else if (code === "ArrowRight") {
+          game.selectInstrument(game.selectedInstrumentIndex + 1);
+        }
+        return;
+      }
+
+      if (game.state === "playing") {
+        if (code === "Space" || code === "KeyZ" || code === "KeyJ") {
+          pluckBtn.classList.add("pressed");
+          game.handleActionDown("pluck");
+        } else if (code === "KeyF" || code === "KeyK" || code === "KeyX") {
+          harmonicBtn.classList.add("pressed");
+          game.handleActionDown("harmonic");
+        } else if (code === "KeyE" || code === "ShiftLeft" || code === "ShiftRight") {
+          game.handleActionDown("overdrive");
+        }
+      }
+    },
+    onKeyUp(code) {
+      if (code === "Space" || code === "KeyZ" || code === "KeyJ") {
+        pluckBtn.classList.remove("pressed");
+        game.handleActionUp("pluck");
+      } else if (code === "KeyF" || code === "KeyK" || code === "KeyX") {
+        harmonicBtn.classList.remove("pressed");
+        game.handleActionUp("harmonic");
       }
     }
   });
-
-  window.addEventListener("keyup", (ev) => {
-    const code = ev.code;
-    if (code === "Space" || code === "KeyZ" || code === "KeyJ") {
-      pluckBtn.classList.remove("pressed");
-      game.handleActionUp("pluck");
-    } else if (code === "KeyF" || code === "KeyK" || code === "KeyX") {
-      harmonicBtn.classList.remove("pressed");
-      game.handleActionUp("harmonic");
-    }
-  });
+  input.attach();
 
   window.addEventListener("resize", resizeCanvas);
+
+  // Separated update and render phases driven by requestAnimationFrame
+  function update(dt) {
+    const stepDt = game.update(dt);
+    particles.update(stepDt);
+    input.endFrame();
+  }
+
+  function render() {
+    renderer.renderFrame(ctx, viewportW, viewportH, game, particles);
+  }
+
+  const gameLoop = new window.LuthierGameLoop({
+    update,
+    render,
+    fixedStep: 1 / 60,
+    maxFrameDt: config.TIMING.maxDtSec
+  });
 
   // Boot
   resizeCanvas();
   game.notifyUi();
-
-  let lastFrame = performance.now();
-  function frame(now) {
-    const dt = game.update((now - lastFrame) / 1000);
-    lastFrame = now;
-    particles.update(dt);
-    renderer.renderFrame(ctx, viewportW, viewportH, game, particles);
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
+  gameLoop.start();
 })();
