@@ -225,12 +225,65 @@
     game.handleActionDown("overdrive");
   });
 
+  // Shared rig interaction helper (supports E key and direct mouse click)
+  function tryInteractWithNearbyRig(targetRigId) {
+    const active = rigs.getActiveRigs();
+    const candidates = targetRigId
+      ? active.filter((r) => r.id === targetRigId)
+      : active;
+
+    if (candidates.length === 0) return false;
+
+    const captured = rigs.captureSplit(masterBeat);
+    const relevant = targetRigId
+      ? captured.filter((r) => r.id === targetRigId)
+      : captured;
+
+    if (relevant.length === 0) return false;
+
+    relays.onSplitCaptured(relevant);
+
+    for (let i = 0; i < relevant.length; i++) {
+      const rig = relevant[i];
+      const pos = rigs.getWorldPos(rig, viewportW, viewportH);
+      if (rig.splitResult === "ACCURATE") {
+        audio.playPluck(587.33, "perfect", true);
+        particles.emitBurst(pos.x, pos.y, "#79cf91", 14, 1.1);
+        particles.emitRing(pos.x, pos.y, 12, 54, "#79cf91", 2.8);
+        particles.emitText(pos.x, pos.y - rig.radius - 12, "RELAY SYNCED!", "#79cf91", 14);
+      } else {
+        audio.playMiss();
+        const col = rig.splitResult === "EARLY" ? "#7cece0" : "#e06055";
+        particles.emitBurst(pos.x, pos.y, col, 8, 0.7);
+        particles.emitText(pos.x, pos.y - rig.radius - 12, `${rig.splitResult}!`, col, 13);
+      }
+    }
+    return true;
+  }
+
   // Centralized keyboard & pointer input manager
   let activeCanvasAction = null;
   const input = new window.LuthierInputManager(canvas, {
     onPointerDown(info, ev) {
       if (game.state !== "playing") return;
       ev.preventDefault();
+
+      // Check direct mouse click on a chronograph rig within valid player range
+      if (info.button === 0) {
+        for (let i = 0; i < rigs.rigs.length; i++) {
+          const rig = rigs.rigs[i];
+          const pos = rigs.getWorldPos(rig, viewportW, viewportH);
+          const clickDist = Math.hypot(info.x - pos.x, info.y - pos.y);
+          if (clickDist <= rig.radius + 14) {
+            if (rig.playerInside) {
+              tryInteractWithNearbyRig(rig.id);
+            } else {
+              particles.emitText(pos.x, pos.y - rig.radius - 12, "OUT OF RANGE", "#9b8b74", 12);
+            }
+            return;
+          }
+        }
+      }
 
       const { cx, cy, radius } = renderer.layout;
       const dist = Math.hypot(info.x - cx, info.y - cy);
@@ -320,8 +373,7 @@
       masterBeat.update(stepDt);
       relays.update(masterBeat);
       if (input.isActionPressed("interact")) {
-        const captured = rigs.captureSplit(masterBeat);
-        relays.onSplitCaptured(captured);
+        tryInteractWithNearbyRig(null);
       }
     }
     input.endFrame();
